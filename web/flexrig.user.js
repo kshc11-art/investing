@@ -790,13 +790,33 @@
     dockDraw();
     if (S.tab === 'dev' && el.tDev && PANE.dev) PANE.dev(el.tDev);
   }
-  // v0.38.0 over an open sheet the line takes no room until something was sent or said since it opened (data-said)
+  // v0.38.0 over an open sheet the line takes no room until something was sent or said since it opened (data-said). Where it would come under a
+  // finger that is pressing (the − of a knob at the very bottom, pressed again and again) it waits until the finger has rested: the next press
+  // would meet the line, or 되돌리기 in it. Then the cell that was pressed is brought clear of it. TP: the last press { y, at, down, c its cell, t }
+  var TP = { y: 0, at: 0, down: false, c: null, t: 0 }, TP_MS = 700, TP_H = 64;
+  function tpOn(ev) {
+    TP.down = ev.type === 'pointerdown';
+    TP.at = Date.now();
+    if (!TP.down) return;
+    TP.y = ev.clientY || 0;
+    TP.c = ev.target && ev.target.closest ? ev.target.closest('.kc') : null;
+  }
   function said(on) {
+    var b;
     if (!el.frr || !el.frr.setAttribute) return;
+    if (!on && TP.t) { clearTimeout(TP.t); TP.t = 0; }
     if (!!on === el.frr.hasAttribute('data-said') || (on && !S.sheet)) return;
+    b = on && el.sh.getBoundingClientRect ? el.sh.getBoundingClientRect() : null;
+    if (b && b.height && TP.y > b.bottom - TP_H && (TP.down || Date.now() - TP.at < TP_MS)) {
+      if (!TP.t) TP.t = setTimeout(function () { TP.t = 0; said(true); }, 120);
+      return;
+    }
     if (on) el.frr.setAttribute('data-said', '1');
     else el.frr.removeAttribute('data-said');
     dockDraw();
+    if (!b || !TP.c || !TP.c.isConnected) return;
+    b = TP.c.getBoundingClientRect().bottom - el.sh.getBoundingClientRect().bottom;
+    if (b > 0 && b < 200) el.sh.scrollTop += b + 4;
   }
   // the bottom bar's line: the newest result
   function lastLine() {
@@ -837,18 +857,19 @@
   // nothing is sent and the step goes. A chain write, another chain or Rig (stOff), another model of the block or a row of starting points
   // (unGone) and 리모컨 닫기 end the steps. p: the value a key had when it was first turned, until the result is read back; run: the step on its way back
   var UN = { l: [], p: {}, run: null, say: '', ask: false }, UN_MAX = 10, UN_MS = 1500;
-  function unFrom(s, k, v) {
+  function unFrom(s, k, v, tap) {
     var id = s.path + '|' + k, p = UN.p[id], o = S.q[id], r = UN.run;
     // turned again while it was on its way back: that step is over, what it was turned to is the value before this one
-    if (r && r.id === id) { UN.run = null; unOut(r); p = UN.p[id] = { v: r.to, ld: S.ld }; }
+    if (r && r.id === id) { UN.run = null; unOut(r); p = UN.p[id] = { v: r.to, ld: S.ld, tap: true }; }
     if (v === undefined || v === null) return;
-    if (!p || (p.ld !== S.ld && !(o && (o.busy || o.timer || o.gating || o.next !== null)))) UN.p[id] = { v: v, ld: S.ld };
+    if (!p || (p.ld !== S.ld && !(o && (o.busy || o.timer || o.gating || o.next !== null)))) p = UN.p[id] = { v: v, ld: S.ld, tap: true };
+    if (!tap) p.tap = false;
   }
   function unOut(x) { UN.l = UN.l.filter(function (y) { return y !== x; }); }
-  // one: a run that names its own start (Scene 음량): its results while it goes on are one step
-  function unPut(s, k, m, from, to, one) {
+  // one: a run that names its own start (Scene 음량): its results while it goes on are one step; tap: a press, it joins the press before it
+  function unPut(s, k, m, from, to, one, tap) {
     var id = s.path + '|' + k, x = UN.l[UN.l.length - 1], now = Date.now();
-    if (x && x.id === id && (one ? x.from === from : now - x.at < UN_MS)) { x.to = to; x.at = now; } else UN.l.push(x = { id: id, rk: rigKey(S.rigs), n: s.n, path: s.path, name: s.name, k: k, m: m, from: from, to: to, at: now });
+    if (x && x.id === id && (one ? x.from === from : tap && x.tap && now - x.at < UN_MS)) { x.to = to; x.at = now; } else UN.l.push(x = { tap: !!tap, id: id, rk: rigKey(S.rigs), n: s.n, path: s.path, name: s.name, k: k, m: m, from: from, to: to, at: now });
     if (near(m, x.from, x.to)) { unOut(x); return null; }
     if (UN.l.length > UN_MAX) UN.l.shift();
     return x;
@@ -858,7 +879,7 @@
     var id = s.path + '|' + k, p = UN.p[id], r = UN.run, x;
     delete UN.p[id];
     if (r && r.id === id) { UN.run = null; unOut(r); return { from: r.to, back: true }; }
-    x = p && !unMod(k) ? unPut(s, k, metaOf(s, k), p.v, v) : null;
+    x = p && !unMod(k) ? unPut(s, k, metaOf(s, k), p.v, v, false, p.tap) : null;
     return x ? { from: x.from } : p && unMod(k) ? { from: p.v } : null;
   }
   // a model of a block: with another one the values are another sound's
@@ -1523,15 +1544,16 @@
   function rdCell(k, m, v) { return rd(m, v, !!(S.cur && S.cur.px && S.cur.px[k])); }
   // v0.34.2 the name over a cell: a key of side B without its 2 (the page says whose it is), and for a screen reader with it
   function keyShow(k) { var w = VIEW.keyWord && S.cur ? VIEW.keyWord(S.cur.s, k) : ''; return { b: w && /2$/.test(k) ? k.slice(0, -1) : k, a: w || k }; }
-  function rowHtml(k, m, v) {
-    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), nm = keyShow(k), kt = S.cur && ktText(S.cur.s, k, m), h = '<div class="row kc" data-k="' + e + '"><' + (kt ? 'button type="button" class="rl kt" data-a="kt" aria-expanded="false"' : 'div class="rl"') + '><b>' + esc(nm.b) + '</b>' + (glOf(k) ? '<span class="gl">' + glHtml(glOf(k)) + '</span>' : '') + '</' + (kt ? 'button' : 'div') + '>', i, x;
+  // o: the name { b, a } and the grey words g of a cell that stands for another key too (the faces of a time, [KN] syHtml)
+  function rowHtml(k, m, v, o) {
+    var t = kind(m), w = canDo('edit') ? '' : ' disabled', e = esc(k), nm = o || keyShow(k), gl = o && o.g ? o.g : glOf(k), kt = S.cur && ktText(S.cur.s, k, m), h = '<div class="row kc" data-k="' + e + '"><' + (kt ? 'button type="button" class="rl kt" data-a="kt" aria-expanded="false"' : 'div class="rl"') + '><b>' + esc(nm.b) + '</b>' + (gl ? '<span class="gl">' + glHtml(gl) + '</span>' : '') + '</' + (kt ? 'button' : 'div') + '>', i, x;
     e = esc(nm.a);
     if (t === 'enum') {
       // [MC] an amp, a cab or a mic: the cell shows the model and opens the chooser, the select stays for screen readers
       i = VIEW.model ? VIEW.model(k, m, v) : '';
       h += i + '<select' + (i ? ' class="vh" tabindex="-1"' : '') + w + ' aria-label="' + e + '">';
       x = xo(m).strings;
-      for (i = 0; i < x.length; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x[i]) + '</option>';
+      for (i = 0; i < x.length; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + esc(x[i] + (VIEW.optWord ? VIEW.optWord(k, x[i]) : '')) + '</option>';
       return h + '</select></div>';
     }
     if (t === 'bool') return h + '<button type="button" class="tg' + (v ? ' on' : '') + '" data-a="tg"' + w + (nm.a === k ? '' : ' aria-label="' + e + '"') + ' aria-pressed="' + !!v + '">' + fmt(m, v) + '</button></div>';
@@ -1862,7 +1884,8 @@
     return true;
   }
   // drag: a value from a slider still moving (the 2 s window); anything else reads the rig first
-  function send(k, v, release, drag) {
+  // tap: a press that goes a step (− +, an on/off), for [UN]
+  function send(k, v, release, drag, tap) {
     var c = S.cur, id, o;
     if (!c || !canWrite() || busyNow(k)) return;
     id = c.s.path + '|' + k;
@@ -1872,7 +1895,7 @@
     // a value belongs to the rig on the screen when it was entered (name and id), to that read of the screen (S.ld) and
     // to the block in its slot (a read that shows another block there drops it)
     if (!(release && v === o.sent && o.next === null)) { o.next = v; o.drag = !!drag; o.rig = rigKey(S.rigs); o.ld = S.ld; o.n = c.s.n; }
-    unFrom(c.s, k, c.v[k]);
+    unFrom(c.s, k, c.v[k], tap);
     showVal(k, v);
     // v0.30.0 on the result line until it is read back (say: a Scene 음량 tap on the same key has a line of its own, gainWatch)
     o.say = true;
@@ -3010,8 +3033,8 @@
   ACT.copy = function () { copy(); };
   ACT.save = function () { save(); };
   ACT.saveas = function () { shut(); saveAs(); };
-  ACT.on = function () { if (S.cur) { preRead('On'); send('On', !S.cur.v.On, true); } };
-  ACT.tg = function (t) { var k = keyOf(t); if (S.cur && k) { preRead(k); send(k, !S.cur.v[k], true); } };
+  ACT.on = function () { if (S.cur) { preRead('On'); send('On', !S.cur.v.On, true, false, true); } };
+  ACT.tg = function (t) { var k = keyOf(t); if (S.cur && k) { preRead(k); send(k, !S.cur.v[k], true, false, true); } };
   ACT.num = function (t) { var k = keyOf(t); if (k) numEntry(k); };
   ACT.up = function (t) { stepKey(t, 1); };
   ACT.dn = function (t) { stepKey(t, -1); };
@@ -3026,7 +3049,7 @@
   };
   ACT.ab = function (t) { sceneSet(S.view, 0, +t.getAttribute('data-v'), '앰프 ' + t.textContent); };
   function keyOf(t) { var r = t.closest('[data-k]'); return r && r.getAttribute('data-k'); }
-  function stepKey(t, dir) { var c = S.cur, k = keyOf(t), m = c && k && c.meta[k]; if (m) { if (c.px) c.px[k] = 1; preRead(k); send(k, step(m, c.v[k], dir), true); } }
+  function stepKey(t, dir) { var c = S.cur, k = keyOf(t), m = c && k && c.meta[k]; if (m) { if (c.px) c.px[k] = 1; preRead(k); send(k, step(m, c.v[k], dir), true, false, true); } }
   // v0.30.0 (plan v0.30.0 P2 1) −/+, an on/off button and a dial's turn count from the value on the screen, and the unit's
   // own knob, a footswitch or a Scene may have changed it since. preRead(k), called right before such a value is sent:
   // when the block was read more than GATE_MS ago the block is read first (one GET for all keys pressed meanwhile), the
@@ -6698,9 +6721,39 @@
     el.sh.scrollTop = y;
     if ((b = el.pn.querySelector('[data-a="side"][data-v="' + v + '"]'))) fGo(b);
   };
+  // v0.38.0 a time the unit keeps twice, as a number (Delay) and as a note value (Delay_Synced), with the key that says which counts (Sync, TremSync,
+  // LFOSync): one cell with two faces, in the place of the number. Which face shows is Sync itself (the switch 박자 | ms is that key); the one that
+  // waits is not drawn as if it turned something. That the unit leaves the number alone while Sync is on is device check H-46: the words say
+  // only which one it uses. of: number key -> { s: its note key, y: the Sync key }; the switch stands in the first cell of those that share it;
+  // out: the keys that have no cell of their own
+  function syOf(meta, own) {
+    var r = { of: {}, out: {} }, has = {}, i, j, k, n, y;
+    for (i = 0; i < own.length; i++) has[own[i]] = 1;
+    for (i = 0; i < own.length; i++) {
+      k = own[i];
+      n = k + '_Synced';
+      if (!has[n] && /\d$/.test(k)) n = k.slice(0, -1) + '_Synced' + k.slice(-1);
+      if (!has[n] || kind(meta[k]) !== 'num' || kind(meta[n]) !== 'enum') continue;
+      for (y = '', j = 0; j < own.length; j++) if (/Sync$/.test(own[j]) && kind(meta[own[j]]) === 'bool' && k.indexOf(own[j].slice(0, -4)) === 0 && own[j].length > y.length) y = own[j];
+      if (!y) continue;
+      r.of[k] = { s: n, y: y };
+      r.out[n] = r.out[y] = 1;
+    }
+    return r;
+  }
+  function syHtml(k, p, meta, v, sw) {
+    var on = v[p.y] === true, w = canDo('edit') ? '' : ' disabled', u = unitOf(meta[k]) || '값', nm = keyShow(k);
+    function b(x, t) { return '<button type="button" data-a="syn" data-v="' + (x ? 1 : 0) + '" aria-pressed="' + (x === on) + '"' + w + '>' + esc(t) + '</button>'; }
+    return '<div class="kpr' + (sw ? ' w2' : '') + '">' + (sw ? '<div class="row syw" data-k="' + esc(p.y) + '"><div class="seg" role="group" aria-label="' + esc(p.y + (glOf(p.y) ? ', ' + glOf(p.y) : '')) + '">' + b(true, '박자') + b(false, u) + '</div></div>' : '') +
+      (on ? rowHtml(p.s, meta[p.s], v[p.s], { b: nm.b, a: nm.a + ' 박자', g: p.y + '가 켜져 있으면 박자를 씀' }) : rowHtml(k, meta[k], v[k])) + '</div>';
+  }
+  // the words of a note value beside the unit's own ('3/16 · 점8분')
+  var SYW = { 'Bar': '한 마디', '1/2': '2분', '1/4': '4분', '1/8': '8분', '1/16': '16분', '1/32': '32분', '1/64': '64분', '3/4': '점2분', '3/8': '점4분', '3/16': '점8분', '3/32': '점16분', '1/2T': '2분 셋잇단', '1/4T': '4분 셋잇단', '1/8T': '8분 셋잇단', '1/16T': '16분 셋잇단', '1/32T': '32분 셋잇단' };
+  VIEW.optWord = function (k, t) { return /_Synced\d?$/.test(k) && SYW.hasOwnProperty(t) ? ' · ' + SYW[t] : ''; };
+  ACT.syn = function (t) { var k = keyOf(t), v = t.getAttribute('data-v') === '1'; if (S.cur && k && S.cur.v[k] !== v) { preRead(k); send(k, v, true, false, true); } };
   // the groups [{ v: 'g<n>', t: word, k: keys }]: the block's own keys in the order of KO, a word of KO used twice is one group; of a
   // doubled block the side shown, then what both share, then what comes late (KO), and last the common keys and the busses
-  function knGroups(s, meta, v, own, com) {
+  function knGroups(s, meta, v, own, com, sy) {
     var sd = knSides(s, meta, v), vs = vwSide(s, sd), g = (KO[kindOf(s.type)] || KO['']).slice(), out = [], f = {}, has = {}, i, j, k, b, q, w, l, fl;
     function add(l) {
       for (var n = 0, x, y; n < l.length; n++) {
@@ -6716,7 +6769,7 @@
     // f: per flow (the side, or '' what both share; and how late) the keys with their place
     for (i = 0; i < own.length; i++) {
       k = own[i];
-      if (/^(In|Out)-Bus$/.test(k)) continue;
+      if (/^(In|Out)-Bus$/.test(k) || (sy && sy.out[k])) continue;
       b = sd && /2$/.test(k) && meta[k.slice(0, -1)] ? 'B' : sd && meta[k + '2'] ? 'A' : '';
       if (b && (sd.on ? b !== vs : b === 'B')) continue;
       w = b === 'B' ? k.slice(0, -1) : k;
@@ -6734,27 +6787,34 @@
   }
   // { h: the html, g: the groups for the row of chips }. The word of the first group is for a screen reader only: nothing stands over the knobs
   VIEW.knobs = function (s, meta, v, own, com) {
-    var l = knGroups(s, meta, v, own, com), sd = knSides(s, meta, v), i, j, h = '', x;
+    var sy = syOf(meta, own), l = knGroups(s, meta, v, own, com, sy), sd = knSides(s, meta, v), i, j, h = '', x, k, sw = {};
     knHook();
-    KN.dbl = v.Doubling + '|' + v.DoubleMode;
+    KN.dbl = knFace(v);
     for (i = 0; i < l.length; i++) {
       // which Scenes play which side, where the doubling is set
       x = l[i].t === KO_D[0] && sd && sd.on && (sd.sc.A || sd.sc.B) ? '<span>' + esc([sd.sc.A && 'A: ' + sd.sc.A, sd.sc.B && 'B: ' + sd.sc.B].filter(Boolean).join(' / ')) + '</span>' : '';
       h += '<div class="kgp"><h3 data-g="' + l[i].v + '"' + (i ? '' : ' class="kg0"') + '>' + l[i].t + x + '</h3><div class="kpg">';
-      for (j = 0; j < l[i].k.length; j++) h += rowHtml(l[i].k[j], meta[l[i].k[j]], v[l[i].k[j]]);
+      for (j = 0; j < l[i].k.length; j++) {
+        k = l[i].k[j];
+        x = sy.of.hasOwnProperty(k) ? sy.of[k] : null;
+        h += x ? syHtml(k, x, meta, v, !sw[x.y]) : rowHtml(k, meta[k], v[k]);
+        if (x) sw[x.y] = 1;
+      }
       h += '</div></div>';
     }
     return { h: h && '<div class="kgs k-' + kindOf(s.type) + '" id="frr-kp">' + h + '</div>', g: l };
   };
-  // Doubling or DoubleMode turned: the row of the sides, side B and its model come or go at once
+  // the values that say which cells there are
+  function knFace(v) { return [v.Doubling, v.DoubleMode, v.Sync, v.TremSync, v.LFOSync].join('|'); }
+  // Doubling or DoubleMode turned: the row of the sides, side B and its model come or go at once; a Sync: the face of its time
   VIEW.valShown = function (k) {
     var c = S.cur, a = root && root.activeElement, y;
-    if (!/^Doubl(ing|eMode)$/.test(k) || !c || c.v.Doubling + '|' + c.v.DoubleMode === KN.dbl || (VIEW.modelOpen && VIEW.modelOpen())) return;
+    if (!/^(Doubl(ing|eMode)|(Trem|LFO)?Sync)$/.test(k) || !c || knFace(c.v) === KN.dbl || (VIEW.modelOpen && VIEW.modelOpen())) return;
     a = a && a.closest && a.closest('[data-k="' + k + '"]');
     y = el.sh.scrollTop;
     drawBlock(c.s, c.meta, c.v);
     el.sh.scrollTop = y;
-    if (a && (a = el.pn.querySelector('[data-k="' + k + '"] [data-a="tg"]'))) fGo(a);
+    if (a && (a = el.pn.querySelector('[data-k="' + k + '"] [data-a="tg"],[data-k="' + k + '"] [aria-pressed="true"]'))) fGo(a);
   };
   function knBox() { return el.pn && el.pn.querySelector ? el.pn.querySelector('#frr-kp') : null; }
   // after a draw of the sheet a finger still on a dial of it goes on with the dial drawn now
@@ -7336,9 +7396,9 @@
       b = document.createElement('p');
       b.id = 'frr-ktx';
       b.className = 'ktx';
-      b.innerHTML = '<b>' + esc(keyShow(k).b) + '</b> ' + ktText(c.s, k, c.meta[k]);
-      r = q[i].closest('.kc');
-      // under the whole row of the pager
+      b.innerHTML = '<b>' + esc(q[i].querySelector('b').textContent) + '</b> ' + ktText(c.s, k, c.meta[k]);
+      r = q[i].closest('.kpr') || q[i].closest('.kc');
+      // under the whole row of the cells
       for (n = r.nextElementSibling; n && n.offsetTop === r.offsetTop; n = n.nextElementSibling) r = n;
       r.parentNode.insertBefore(b, r.nextSibling);
     }
@@ -10478,7 +10538,8 @@
     // as it has to be. The line of what was sent stands under it once there is one (data-said), or what stands in the dock (data-dk)
     '.sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;max-height:calc(100% - 50px);overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 var(--pad) 24px;background:var(--sheet);border-radius:20px 20px 0 0}#frr-sh:focus{outline:none}' +
     '#frr[data-full]{background:var(--sheet)}#frr[data-full] .sheet{top:0;max-height:none;border-radius:0}#frr[data-full] .bar,#frr[data-full] .nt:not(#frr-demo),#frr[data-full] .grab,#frr[data-full] .veil,#frr[data-sh]:not([data-sh=""]) .tabs{display:none}#frr[data-full] .scr{visibility:hidden}' +
-    '#frr[data-full] .dock{background:var(--sheet)}#frr[data-sh]:not([data-sh=""]):not([data-said]):not([data-dk]) .dock{display:none}#frr[data-sh]:not([data-sh=""]):not([data-said]):not([data-dk]) .sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom))}#frr[data-sh]:not([data-sh=""]):not([data-said]) .dock:not(.sd)>.last{display:none}' +
+    // (the line is as high with 되돌리기 as without it, and with two lines as with one: what is under the finger stays there)
+    '#frr[data-full] .dock{background:var(--sheet);min-height:calc(13px + 35px*var(--z) + env(safe-area-inset-bottom))}#frr[data-full] .dock:not(.sd):not(.has){display:flex;align-items:center}#frr[data-full] .dock:not(.sd):not(.has)>.last{flex:1}#frr[data-sh]:not([data-sh=""]):not([data-said]):not([data-dk]) .dock{display:none}#frr[data-sh]:not([data-sh=""]):not([data-said]):not([data-dk]) .sheet{padding-bottom:calc(24px + env(safe-area-inset-bottom))}#frr[data-sh]:not([data-sh=""]):not([data-said]) .dock:not(.sd)>.last{display:none}' +
     '.grab{width:36px;height:4px;border-radius:2px;margin:0 auto;background:var(--cable);transform:translateY(6px)}' +
     '.shd{position:sticky;top:0;z-index:4;margin:0 calc(var(--pad)*-1);padding:0 var(--pad);background:var(--sheet)}.bh{display:flex;align-items:center;gap:8px;min-height:52px}.bt{flex:1;min-width:0;display:flex;align-items:center;gap:8px}' +
     '.bt h2{flex:1;min-width:0;display:flex;flex-direction:column;font-size:var(--f4);line-height:1.15;font-weight:700}.bt h2 b{font-weight:700;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}.bt h2 small{order:1;margin-top:1px;font-size:min(var(--f2),16px);font-weight:400;color:var(--label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
@@ -10572,6 +10633,7 @@
     // v0.36.0 [ST]: the starting points (one line that scrolls sideways), what was set, a name that opens its line, that line
     '.stc{display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none}.stc::-webkit-scrollbar{display:none}.stc button{flex:none;padding:0 14px;border-radius:14px;color:var(--sub);font-size:var(--f3);white-space:nowrap}.stc button[aria-pressed=true]{background:var(--text);color:var(--bg)}.stc small:not(:empty){margin-left:6px;font-size:var(--f2);font-weight:500}' +
     '.stc{flex:1;min-width:0}.stb{flex:none;padding:0 10px;background:none;box-shadow:inset 0 0 0 1.5px var(--up);font-size:var(--f2)}' +
+    '.kpr{position:relative;display:grid;min-width:0}.kpr.w2{grid-column:span 2}.w2>.kc .rl{padding-right:calc(112px*var(--z) + 12px)}.syw{position:absolute;z-index:1;top:0;right:0;margin:0;padding:0;border:0;min-height:0}.syw .seg{margin:0;padding:0;background:none}.syw .seg button{width:calc(56px*var(--z));flex:none}' +
     '.kpg .kc{gap:0;padding-bottom:1px}.kpg .rl{min-height:44px;align-content:center;align-items:baseline}.kt{width:100%;padding:0;border-radius:8px;background:none;text-align:left;font-weight:400}.kt b{font-weight:600}.kt[aria-expanded=true] b{color:var(--k)}' +
     '.ktx{grid-column:1/-1;margin:4px 0 8px;padding:12px 14px;border-radius:12px;background:var(--raise);font-size:var(--f2);line-height:1.5}.ktx b{color:var(--k)}.ktx i{font-weight:600}' +
     '.kc.dr .kdi{position:absolute;right:0;bottom:12px;left:0}.kc.dr [data-a=dn],.kc.dr [data-a=up]{visibility:hidden}.kc.dr output{position:absolute;z-index:3;top:-22px;left:50%;padding:4px 14px;border-radius:12px;background:var(--up);font-size:calc(26px*var(--z));transform:translateX(-50%)}' +
@@ -10691,6 +10753,7 @@
     el.cv = root.querySelector('#frr-cv');
     el.etools = root.querySelector('#frr-etools');
     // results said on the status line (by any write or read) go to the result line and the log
+    ['pointerdown', 'pointerup', 'pointercancel'].forEach(function (x) { root.addEventListener(x, tpOn, true); });
     if (typeof MutationObserver === 'function') new MutationObserver(heard).observe(el.st, { childList: true, characterData: true, subtree: true });
     root.addEventListener('click', lockTap, true);
     root.addEventListener('click', function (ev) {

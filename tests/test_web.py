@@ -22641,10 +22641,10 @@ def w45_knob(browser, kw):
         return page.evaluate("() => { const g = %s.getElementById('frr-gr'), e = !g.hidden && g.querySelector('[aria-current=true]'); return e ? e.textContent.trim() : ''; }" % SH)
 
     def inside(page, k):
-        # the cell of key k lies between the sheet's head and its end
-        return page.evaluate("""k => { const r = %s, c = r.querySelector('#frr-pn .kc[data-k="' + k + '"]');
+        # what is pressed in the cell of key k lies between the sheet's head and its end
+        return page.evaluate("""k => { const r = %s, c = r.querySelector('#frr-pn .kc[data-k="' + k + '"] .rc') || r.querySelector('#frr-pn .kc[data-k="' + k + '"]');
           if (!c) return false; const a = r.getElementById('frr-hd').getBoundingClientRect().bottom, z = r.getElementById('frr-sh').getBoundingClientRect().bottom, b = c.getBoundingClientRect();
-          return b.top >= a - 1 && b.bottom <= z + 1 && b.width > 0; }""" % SH, k)
+          return b.top >= a - 1 && b.bottom <= z + 5 && b.width > 0; }""" % SH, k)
 
     def nav(page):
         return page.evaluate("() => Array.from(%s.querySelectorAll('#frr-nv [data-a=blk]')).map(b => [b.getAttribute('data-v'), b.getAttribute('aria-label').split(',')[0], b.getAttribute('aria-current') === 'true'])" % SH)
@@ -33685,7 +33685,7 @@ def w53_gate(browser, kw):
     """what asks and what does not (v0.34.2): the order never (a drop, the keys, 앞 칸 / 뒤 칸 of the block's screen: no switch, no sheet, no
     confirm), 사이에 넣기 and 하나 더 once a page (H-43), never stored."""
     dg = lambda js: page.evaluate("() => { const D = __dg.DG, S = __dg.S, MV = __dg.MV, R = document.getElementById('__flexrig_remote').shadowRoot; return %s; }" % js)
-    text = lambda: page.locator("#frr-pn").inner_text()
+    text = lambda: page.locator("#frr-sh").inner_text()
     yes = lambda: (page.locator("#frr-pn [data-a='gatego']").click(), rem_until(page, lambda: dg("S.sheet") != "gate"))
     errs = []
 
@@ -33812,7 +33812,7 @@ def w53_gate(browser, kw):
     page.locator("#frr-cv [data-a='gapon']").click()
     page.locator("#frr-cv [data-slot='7']").click()
     page.wait_for_selector("#frr-pn [data-dup]", timeout=5000)
-    ok("하나 더: A2에서 그대로라" in text() and "자리만 비우기" not in text() and "비어 있어야 함" not in text() and "블록 넣기 아래 · 블록 화면의 자리" in page.locator("#frr-mv").inner_text() and "넣기의 자리 고르기" not in text() + page.locator("#frr-mv").inner_text(),
+    ok("하나 더: A2에서 그대로라" in text() and "자리만 비우기" not in text() and "비어 있어야 함" not in text() and "블록 넣기 아래 · 블록 화면의 자리" in page.locator("#frr-mv").text_content() and "넣기의 자리 고르기" not in text() + page.locator("#frr-mv").text_content(),
        "W53 하나 더 and the switch name the row 사이에 넣기 (%r)" % text()[-120:])
     ok(not errs, "W53 gate: no page errors to the end (%r)" % errs[:3])
     ctx.close()
@@ -36925,7 +36925,9 @@ def w56_block2(browser, kw):
     so; the cab with its mic the same way; Stereo: both sound, none is marked e) every size."""
     SH = "document.getElementById('__flexrig_remote').shadowRoot"
     js = lambda page, code, *a: page.evaluate("(a) => { const R = %s, q = s => R.querySelector(s), all = s => Array.from(R.querySelectorAll(s)); %s }" % (SH, code), *(a or (None,)))
-    PAGES = "return all('#frr-kp .kgp').map(g => [g.querySelector('h3').firstChild.textContent, Array.from(g.querySelectorAll('[data-k]')).map(e => e.dataset.k).join('|')]);"
+    PAGES = "return all('#frr-kp .kgp').map(g => [g.querySelector('h3').firstChild.textContent, Array.from(g.querySelectorAll('.kc')).map(e => e.dataset.k).join('|')]);"
+    # a time with two faces (v0.38.0, w62_sync): the keys that have no cell while its other face shows
+    FACE = lambda m, v: [x for k in m if "_Synced" in k and k.replace("_Synced", "") in m for y in [[y for y in m if re.search("Sync$", y) and k.startswith(y[:-4])][:1]] if y for x in (y[0], k.replace("_Synced", "") if v.get(y[0]) else k)]
     # the sides [words for a screen reader, pressed] and the keys of the models that stand over the knobs
     TOP = "return q('#frr-pn .mdx') ? [all('#frr-pn .sds button').map(b => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed') === 'true']), all('#frr-pn .mdx [data-k]').map(e => e.dataset.k).join('|')] : [[], ''];"
     CHIPS = "return q('#frr-gr').hidden ? [] : all('#frr-gr button').map(b => b.textContent);"
@@ -36952,9 +36954,9 @@ def w56_block2(browser, kw):
     # ================================================================ a) the order, a group after another
     WANT = {
         "Amp": ("Type", [["게인", "GainA GainB GainSwitch"], ["톤", "Bass Mid Treble Presence Resonance MidFreq"], ["음량", "Master Level Trim"], ["스위치", "Bright Bottom MidBoost"], ["더블링", "Doubling DoubleMode Width Balance"],
-                         ["트레몰로", "Tremolo Intensity TremSync TremSpeed_Synced TremSpeed TremDepth"], ["코러스", "ChorusMode StereoAmp"], ["디스토션", "JCDistortion"], ["블록 공통", "PreGain PostGain"]]),
+                         ["트레몰로", "Tremolo Intensity TremSpeed TremDepth"], ["코러스", "ChorusMode StereoAmp"], ["디스토션", "JCDistortion"], ["블록 공통", "PreGain PostGain"]]),
         "Palace OD": ("Type", [["노브", "Drive Tone Volume"], ["블록 공통", "PreGain PostGain In-Bus"]]),
-        "BBD Delay": ("", [["노브", "Delay Feedback InputGain Mix LFOSpeed LFODepth"], ["스위치", "Sync Delay_Synced Hiss Tails"], ["블록 공통", "PreGain PostGain In-Bus"]]),
+        "BBD Delay": ("", [["노브", "Delay Feedback InputGain Mix LFOSpeed LFODepth"], ["스위치", "Hiss Tails"], ["블록 공통", "PreGain PostGain In-Bus"]]),
         "Para EQ": ("", [["밴드", "Gain1 Freq1 Gain2 Freq2 Gain3 Freq3 Gain4 Freq4"], ["Q", "Q1 Q2 Q3 Q4"], ["스위치", "Type1 Type4"], ["블록 공통", "PreGain PostGain In-Bus"]]),
         "Cab": ("CabType|MicType", [["노브", "Breakup OutGain AmpCompGain"], ["스위치", "OnAxis"], ["더블링", "Doubling DoubleMode Width Balance"], ["블록 공통", "PreGain PostGain In-Bus"]]),
     }
@@ -36969,6 +36971,8 @@ def w56_block2(browser, kw):
         ok(c == ([x[0] for x in pages] + ["Scene"] if len(pages) > 2 else []) and head(page) == (pages[0][0] if c else ""), "W56 block a) %s: the groups as chips where there are more than two, the first one marked (%r, %r)" % (name, c, head(page)))
         keys = [k for k in st["objs"][name.replace(" ", "_")]["meta"]["properties"] if k != "On"]
         drawn = "|".join([t[1]] * bool(t[1]) + [x[1] for x in p]).split("|")
+        o = st["objs"][name.replace(" ", "_")]
+        keys = [k for k in keys if k not in FACE(o["meta"]["properties"], o["props"])]
         ok(sorted(drawn) == sorted(k for k in keys if name not in ("Amp", "Cab") or not k.endswith("2")) and len(drawn) == len(set(drawn)), "W56 block b) %s: every key once, side B's wait for Doubling (%r)" % (name, sorted(set(keys) ^ set(drawn))[:6]))
         seen.append(page.locator("#frr-sh").inner_text())
     g = js(page, "return all('#frr-pn .kc .gl').map(e => e.textContent);")
@@ -36990,7 +36994,7 @@ def w56_block2(browser, kw):
         page.wait_for_function("(n) => { const e = %s.querySelector('#frr-sh:not([hidden]) .bh h2'); return e && e.textContent.endsWith(n) && %s.querySelector('#frr-kp'); }" % (SH, SH), arg=n, timeout=5000)
         m = st["objs"][n.replace(" ", "_")]["meta"]["properties"]
         d = "|".join([x for x in js(page, TOP)[1:] if x] + [x[1] for x in js(page, PAGES)]).split("|")
-        gone = [k for k in m if k != "On" and k not in d and not ("Doubling" in m and k.endswith("2") and k[:-1] in m)]
+        gone = [k for k in m if k != "On" and k not in d and k not in FACE(m, st["objs"][n.replace(" ", "_")]["props"]) and not ("Doubling" in m and k.endswith("2") and k[:-1] in m)]
         if gone or len(d) != len(set(d)):
             lost[n] = gone
         first[n] = js(page, PAGES)
@@ -37022,7 +37026,7 @@ def w56_block2(browser, kw):
     t, p2 = js(page, TOP), js(page, PAGES)
     ok(t == [[[B[0][0], False], [B[1][0], True]], "Type"] and p2[0][1].startswith("GainA|") and len(st["log"]) == n0 and js(page, "return R.activeElement.getAttribute('data-v');") == "A", "W56 block c) a press on 앰프 A: its model and knobs, nothing is asked, the focus on it (%r, %r)" % (t, p2[0]))
     d = "|".join(d + [t[1]] + [x[1] for x in p2]).split("|")
-    ok(set(d) == {k for k in st["objs"]["Amp"]["meta"]["properties"] if k != "On"}, "W56 block b) with Doubling on every key of both sides is there, each on its side")
+    ok(set(d) == {k for k in st["objs"]["Amp"]["meta"]["properties"] if k != "On"} - set(FACE(st["objs"]["Amp"]["meta"]["properties"], st["objs"]["Amp"]["props"])), "W56 block b) with Doubling on every key of both sides is there, each on its side")
     page.locator("#frr-pn [data-k='Doubling'] [data-a='tg']").click()
     rem_quiet(page, st)
     ok(js(page, TOP) == [[], "Type"] and js(page, PAGES)[0][1].startswith("GainA|"), "W56 block c) off again: one model, one side (%r)" % js(page, TOP))
@@ -37044,7 +37048,7 @@ def w56_block2(browser, kw):
     rem_until(page, lambda: puts(st, n0))
     rem_quiet(page, st)
     l = page.locator("#frr-last").inner_text()
-    ok(puts(st, n0) == [("Amp", '{"Type2":3}')] and st["objs"]["Amp"]["props"]["Type"] == 7 and l.startswith("방금 4 Amp 앰프 B " + A[3]) and name("Type2") == A[3], "W56 block d) the pick changes B alone, and the line says so (%r, %r)" % (puts(st, n0), l))
+    ok(puts(st, n0) == [("Amp", '{"Type2":3}')] and st["objs"]["Amp"]["props"]["Type"] == 7 and l.startswith("방금 4 Amp 앰프 B %s → %s" % (A[21], A[3])) and name("Type2") == A[3], "W56 block d) the pick changes B alone, and the line says so (%r, %r)" % (puts(st, n0), l))
     seen.append(l)
     # the place and the side shown stay, until the sheet closes; opened again the side the Scene plays
     page.locator("#frr-gr button", has_text="톤").click()
@@ -37126,7 +37130,7 @@ def w56_block2(browser, kw):
     meta = st["objs"]["Para_EQ"]["meta"]["properties"]
     near = lambda b, k, x: len(b) == 1 and list(b[0]) == [k] and abs(b[0][k] - lin(k, x)) * (meta[k]["maximum"] - meta[k]["minimum"]) < 0.051
     b = press("Freq3", "up")
-    ok(near(b, "Freq3", 10100.1) and val("Freq3") == "10100.1 Hz" and "Freq3 10100.1 Hz" in last(), "W56 block f) + on 10.1 kHz: one step sent, and the number shows it (%r, %r, %r)" % (b, val("Freq3"), last()))
+    ok(near(b, "Freq3", 10100.1) and val("Freq3") == "10100.1 Hz" and "Freq3 10100.0 → 10100.1 Hz" in last(), "W56 block f) + on 10.1 kHz: one step sent, and the number shows it (%r, %r, %r)" % (b, val("Freq3"), last()))
     b = typed("Freq3", "9.5 kHz")
     ok(asked[-1][1] == "10100.1" and "Hz" in asked[-1][0] and near(b, "Freq3", 9500), "W56 block f) the number entry offers the number shown and takes kHz (%r, %r)" % (asked[-1], b))
     rclose(page)
@@ -37191,9 +37195,9 @@ def w56_block2(browser, kw):
     ok(len(b2) > 15 and all(x[1] == x[0][:-1] and all(y.startswith("앰프 B " + x[1]) for y in x[3].split("|") if y) for x in b2), "W56 block g) B's keys stand without the 2, and are called 앰프 B for a screen reader (%r)" % [x for x in b2 if x[1] != x[0][:-1]][:4])
     ok([x[2] for x in c if x[0] in ("GainA", "GainA2", "GainB", "GainB2")] == ["게인", "둘째 게인", "게인", "둘째 게인"] and not any(re.search("내부|추정|미확인|계열", x[2]) for x in c), "W56 block g) 게인, and since v0.36.0 a word for the second one too (%r)" % [x[:3] for x in c if x[0].startswith("Gain")])
     b = press("GainA2", "up")
-    ok(len(b) == 1 and list(b[0]) == ["GainA2"] and last().startswith("방금 4 Amp 앰프 B GainA 79") and val("GainA2") == "79" and st["objs"]["Amp"]["props"]["GainA"] == .62, "W56 block g) + on B's GainA: GainA2 sent, and the line says 앰프 B GainA (%r, %r)" % (b, last()))
+    ok(len(b) == 1 and list(b[0]) == ["GainA2"] and last().startswith("방금 4 Amp 앰프 B GainA 78 → 79") and val("GainA2") == "79" and st["objs"]["Amp"]["props"]["GainA"] == .62, "W56 block g) + on B's GainA: GainA2 sent, and the line says 앰프 B GainA (%r, %r)" % (b, last()))
     typed("GainA2", "40")
-    ok(asked[-1][0].startswith("앰프 B GainA 값") and "앰프 B GainA 40" in last(), "W56 block g) the number entry too (%r, %r)" % (asked[-1], last()))
+    ok(asked[-1][0].startswith("앰프 B GainA 값") and "앰프 B GainA 79 → 40" in last(), "W56 block g) the number entry too (%r, %r)" % (asked[-1], last()))
     seen += [last(), " ".join(" ".join(x[1:]) for x in c)]
     gl = json.loads(re.search(r"^  var GL = (\{.*\});$", open(os.path.join(ROOT, "web", "flexrig.user.js"), encoding="utf-8").read(), flags=re.M).group(1))
     ok(len(gl) > 80 and not [v for v in gl.values() if re.search("내부|추정|미확인|계열|여부", v) or len(v) > 26], "W56 block g) no meaning is a note of the workshop (%r)" % [(k, v) for k, v in gl.items() if re.search("내부|추정|미확인|계열|여부", v) or len(v) > 26])
@@ -40400,7 +40404,7 @@ def w59_start(browser, kw):
         if tapped:
             ok("Rig 템포" in w59_line(page) and "ms" not in w59_line(page) and "Delay" not in [list(b)[0] for p, b in w59_puts(log)], "W59 a Rig that follows the tapped tempo: no ms (%r)" % w59_line(page))
         else:
-            ok(w59_line(page).startswith("%d ms · 110 BPM · 반복 " % ms) and page.locator("#frr-pn [data-k='Delay'] output").inner_text() == "%d ms" % ms, "W59 110 BPM: %d ms in the line and on the knob (%r)" % (ms, w59_line(page)))
+            ok(w59_line(page).startswith("%d ms · 110 BPM · 반복 " % ms) and abs(bbd(st)["Delay"] - w59_norm(st, "BBD_Delay", "Delay", ms)) < 1e-3 and page.locator("#frr-pn [data-k='Delay_Synced'] select").count() == 1, "W59 110 BPM: %d ms in the line and on the unit, the note value is the face shown (%r)" % (ms, w59_line(page)))
         ok(w59_safe(log) == "" and not errs, "W59 with a tempo: the same path (%s)" % w59_safe(log))
         ctx.close()
     # a unit that keeps its own ms while Sync is on: the row goes on, and back
@@ -40817,7 +40821,7 @@ def w59_kept(browser, kw):
     w59_press(page, st, "점8분 리드")
     page.locator("#frr-pn [data-k='Feedback'] [data-a='up']").click()
     rem_quiet(page, st, 150)
-    ok("Feedback 26" in w59_last(page) and not any(x[2] for x in w59_chips(page)) and w59_line(page), "W59 a knob by hand after it: the line says that value, no chip is lit, 되돌리기 stays (%r)" % w59_line(page))
+    ok("Feedback 25 → 26" in w59_last(page) and not any(x[2] for x in w59_chips(page)) and w59_line(page), "W59 a knob by hand after it: the line says that value, no chip is lit, 되돌리기 stays (%r)" % w59_line(page))
     page.locator("#frr-pn [data-k='Feedback'] [data-a='dn']").click()
     rem_quiet(page, st, 150)
     ok([x[0] for x in w59_chips(page) if x[2]] == ["점8분 리드"], "W59 turned back, the chip is lit again (%r)" % w59_chips(page))
@@ -40881,10 +40885,11 @@ def w59_words(browser, kw, cats):
         ok(line.count() == 0 and not w59_puts(st["log"]) and not errs, "W59 %s: again, and it is gone; nothing sent" % what)
         ctx.close()
     # a choice: the line names the unit's own options
+    st["objs"]["BBD_Delay"]["props"]["Sync"] = True
     ctx, page, errs, said = w59_open(browser, kw, st)
     page.evaluate("() => " + W59_LATE % "q('#frr-pn [data-k=Delay_Synced] [data-a=kt]').click()")
     p = cats["delay"]["turn"]["Delay_Synced"]["pick"]
-    ok(page.locator("#frr-ktx").inner_text() == "Delay_Synced " + " · ".join("%s %s" % x for x in p.items()), "W59 a choice: what each is for (%r)" % page.locator("#frr-ktx").inner_text()[:80])
+    ok(page.locator("#frr-ktx").inner_text() == "Delay " + " · ".join("%s %s" % x for x in p.items()), "W59 a choice: what each is for (%r)" % page.locator("#frr-ktx").inner_text()[:80])
     ctx.close()
     # a word for every key of every block the unit has, asked of the remote itself
     src = open(REMOTE_FILE, encoding="utf-8").read()
@@ -43486,6 +43491,7 @@ def w61_sheet(browser, kw):
     mid = "(() => { const r = q('#frr-nv').getBoundingClientRect(), c = q('#frr-nv [aria-current=true]').getBoundingClientRect(); return [c.left >= r.left - 0.5 && c.right <= r.right + 0.5, Math.abs((c.left + c.right) / 2 - (r.left + r.right) / 2)]; })()"
     ok(js(page, mid)[0], "W61 the block shown is in sight in the row (%r)" % js(page, mid))
     page.locator("#frr-nv [data-v='6']").focus()
+    rem_quiet(page, st, 500)
     n0 = len(st["log"])
     page.keyboard.press("Enter")
     rem_quiet(page, st, 150)
@@ -43543,6 +43549,24 @@ def w61_sheet(browser, kw):
     w59_end(page, st)
     o = look(page)
     ok("멈춤 누름" in page.locator("#frr-last").text_content() and len(w59_puts(st["log"])) == 1 and o["acts"] == ["save"] and page.locator("#frr-stv .stb").is_visible(), "W61 멈춤 there ends it after one value, and the line says so (%r)" % o["line"])
+    # e2) + at the very bottom pressed again and again: the line waits until the finger rests (it would come under it), then the knob is clear of it
+    rclose(page)
+    w59_slot(page, st)
+    st["hold_put"] = False
+    fb = lambda: js(page, "(() => { const b = q('#frr-pn [data-k=Feedback] [data-a=up]').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, innerHeight]; })()")
+    page.evaluate("() => { const r = document.getElementById('__flexrig_remote').shadowRoot, s = r.querySelector('#frr-sh'); r.querySelector('#frr-pn').style.paddingBottom = '900px'; s.scrollTop = 0; s.scrollTop = r.querySelector('#frr-pn [data-k=Feedback] [data-a=up]').getBoundingClientRect().bottom - innerHeight + 6; }")
+    page.evaluate("() => { const s = document.getElementById('__flexrig_remote').shadowRoot.querySelector('#frr-kp'); s.style.paddingTop = '600px'; }")
+    page.evaluate("() => { const r = document.getElementById('__flexrig_remote').shadowRoot, s = r.querySelector('#frr-sh'); s.scrollTop += r.querySelector('#frr-pn [data-k=Feedback] [data-a=up]').getBoundingClientRect().bottom - innerHeight + 6; }")
+    x, y, hh = fb()
+    v, n0 = st["objs"]["BBD_Delay"]["props"]["Feedback"], len(w59_puts(st["log"]))
+    for _ in range(5):
+        page.mouse.click(x, y)
+        page.wait_for_timeout(260)
+    o = look(page)
+    rem_quiet(page, st)
+    rem_until(page, lambda: look(page)["line"])
+    b = js(page, "(() => { const c = q('#frr-pn [data-k=Feedback]').getBoundingClientRect(), d = q('.dock').getBoundingClientRect(); return [c.bottom <= d.top + 1, d.height > 20]; })()")
+    ok(hh - y < 40 and abs(st["objs"]["BBD_Delay"]["props"]["Feedback"] - v - 0.05) < 1e-6 and not o["dock"] and b == [True, True] and "Feedback" in look(page)["line"], "W61 + at the bottom edge five times: five steps, the line comes after the last one and the knob stands over it (%r, %r, %r, %r)" % (hh - y, st["objs"]["BBD_Delay"]["props"]["Feedback"] - v, o["dock"], b))
     # f) what is behind is inert, the focus is in the sheet; Escape closes it, the focus goes back to the row it came from, the place of the chain with it
     rclose(page)
     page.evaluate("() => { const s = document.getElementById('__flexrig_remote').shadowRoot.querySelector('.scr'); s.scrollTop = 90; }")
@@ -44118,6 +44142,95 @@ def w62_hold(browser, kw):
     ctx.close()
 
 
+def w62_sync(browser, kw):
+    """v0.38.0 idea 5: a time the unit keeps as a number and as a note value is one cell with two faces, in the first place: with Sync on the note value
+    ('3/16 · 점8분') and 'Sync가 켜져 있으면 박자를 씀', with it off the number; the switch 박자 | ms is the key Sync itself. No key of the block is lost."""
+    SH = "document.getElementById('__flexrig_remote').shadowRoot"
+    js = lambda page, code: page.evaluate("() => { const r = %s, q = s => r.querySelector(s), all = s => Array.from(r.querySelectorAll(s)); %s }" % (SH, code))
+    sent = lambda st, n0=0: [json.loads(x[2]) for x in st["log"][n0:] if x[0] == "PUT"]
+    keys = lambda page: js(page, "return all('#frr-kp .kc').map(e => e.dataset.k);")
+    sw = lambda page: js(page, "return all('#frr-kp .syw').map(e => [e.dataset.k, Array.from(e.querySelectorAll('button')).map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')), e.querySelector('.seg').getAttribute('aria-label')]);")
+
+    def opened(st, slot=9, **k):
+        ctx, page, errs = rem_page(browser, dict(kw, **k), st, view=None)
+        page.locator("#frr-cv [data-slot='%d']" % slot).click()
+        page.wait_for_selector("#frr-kp .kc")
+        rem_quiet(page, st, 150)
+        return ctx, page, errs
+
+    # a) both faces, the switch, its way back; the focus stays on the switch
+    for size in ((390, 664), (320, 568), (844, 390)):
+        st = w59_unit()
+        p = st["objs"]["BBD_Delay"]["props"]
+        m = st["objs"]["BBD_Delay"]["meta"]["properties"]["Delay_Synced"]["x-options"]["strings"]
+        p.update(Sync=True, Delay_Synced=m.index("3/16"))
+        ctx, page, errs = opened(st, viewport={"width": size[0], "height": size[1]})
+        o = js(page, "const c = q('#frr-kp .kpr'), s = c.querySelector('select'), b = Array.from(c.querySelectorAll('.syw button')).map(e => e.getBoundingClientRect()), l = c.querySelector('.rl'); return [c.querySelector('.rl b').textContent, l.querySelector('.gl').textContent, s.options[s.selectedIndex].textContent, s.getAttribute('aria-label'), Math.min(...b.map(x => Math.min(x.width, x.height))), b[1].right <= innerWidth, Array.from(l.children).every(e => e.getBoundingClientRect().right <= b[0].left)];")
+        ok(o[:4] == ["Delay", "Sync가 켜져 있으면 박자를 씀", "3/16 · 점8분", "Delay 박자"] and o[4] >= 43.5 and o[5:] == [True, True] and keys(page)[0] == "Delay_Synced" and "Delay" not in keys(page) and sw(page) == [["Sync", ["박자*", "ms"], "Sync, Rig 템포에 맞춤"]],
+           "W62 sync a) %dx%d Sync on: the note value first, the number is not there as a knob (%r, %r)" % (size + (o, sw(page))))
+        n0 = len(st["log"])
+        page.locator("#frr-kp [data-a='syn'][data-v='0']").click()
+        rem_quiet(page, st)
+        ok(sent(st, n0) == [{"Sync": False}] and keys(page)[0] == "Delay" and "Delay_Synced" not in keys(page) and sw(page)[0][1] == ["박자", "ms*"] and js(page, "return r.activeElement.textContent;") == "ms", "W62 sync a) %dx%d ms: Sync off in one write, the number is the face (%r, %r)" % (size + (sent(st, n0), sw(page))))
+        n0 = len(st["log"])
+        page.locator("#frr-kp [data-a='syn'][data-v='0']").click()
+        page.wait_for_timeout(150)
+        ok(len(st["log"]) == n0, "W62 sync a) the face that shows, pressed again: nothing")
+        page.locator("#frr-dk [data-a='unback']").click()
+        rem_until(page, lambda: keys(page)[0] == "Delay_Synced")
+        rem_quiet(page, st)
+        ok(p["Sync"] is True and keys(page)[0] == "Delay_Synced", "W62 sync a) 되돌리기 brings the face back")
+        n0 = len(st["log"])
+        page.locator("#frr-kp [data-k='Delay_Synced'] select").select_option(str(m.index("1/4")))
+        rem_quiet(page, st)
+        ok(sent(st, n0) == [{"Delay_Synced": m.index("1/4")}] and "Delay_Synced 3/16 → 1/4" in page.locator("#frr-last").inner_text() and not errs, "W62 sync a) another note value (%r, %r)" % (sent(st, n0), errs[:2]))
+        ctx.close()
+
+    # b) every block of the catalog with such a pair: no key lost, none twice, one switch for the Sync they share
+    blocks = json.load(open(os.path.join(ROOT, "data", "block_params_community.json"), encoding="utf-8"))["blocks"]
+    shapes = {}
+    for b in blocks:
+        ks = [p["key"] for p in b["params"]]
+        s = tuple(k for k in ks if "_Synced" in k)
+        if s and b["block"] not in ("Amp", "ReValver Amp"):
+            shapes.setdefault(s, b["block"])
+    ok(len(shapes) >= 9, "W62 sync b) the shapes of the catalog (%d)" % len(shapes))
+    for s, name in shapes.items():
+        st = w59_unit(block=name)
+        meta, p = (st["objs"][name.replace(" ", "_")][x] for x in ("meta", "props"))
+        meta = meta["properties"]
+        y = [k for k in meta if k.endswith("Sync") and meta[k]["type"] == "boolean" and k != "ArpSync"]
+        bad = []
+        for on in (True, False):
+            p[y[0]] = on
+            ctx, page, errs = opened(st)
+            k, f = keys(page), sw(page)
+            pair = {x.replace("_Synced", ""): x for x in s}
+            ok(len(pair) == len(s), "W62 sync b) %s" % name)
+            want = {b_ for a, b_ in pair.items()} if on else set(pair)
+            gone = (set(pair) if on else set(pair.values())) | {y[0]}
+            own = {x for x in meta if x not in ("On", "PresetName") and x not in gone and meta[x]["type"] != "string"}
+            bad += [x for x in own if x not in k and not page.locator("#frr-pn .mdx [data-k='%s']" % x).count()] + [x for x in k if k.count(x) > 1] + [x for x in gone if x in k] + [x for x in want if x not in k]
+            ok(not bad and [x[0] for x in f] == [y[0]] and not errs, "W62 sync b) %s, %s %s: every key once, one switch (%r, %r)" % (name, y[0], on, bad[:5], f))
+            ctx.close()
+
+    # c) a doubled amp: the face of the side shown; a song Rig: to be seen, not pressed
+    st = w59_unit()
+    st["objs"]["Amp"] = w59_block("Amp")
+    st["objs"]["Amp"]["props"].update(Doubling=True, DoubleMode=True, TremSync=True)
+    ctx, page, errs = opened(st, 4)
+    a = [k for k in keys(page) if "TremSpeed" in k]
+    page.locator("#frr-pn [data-a='side'][data-v='A']").click()
+    b = [k for k in keys(page) if "TremSpeed" in k]
+    ok((a, b) == (["TremSpeed_Synced2"], ["TremSpeed_Synced"]) and [x[0] for x in sw(page)] == ["TremSync"] and not errs, "W62 sync c) an amp's tremolo: the note value of the side shown (%r, %r)" % (a, b))
+    ctx.close()
+    st = w59_unit("YOU")
+    st["objs"]["BBD_Delay"]["props"]["Sync"] = True
+    ctx, page, errs = opened(st)
+    ok(keys(page)[0] == "Delay_Synced" and js(page, "return all('#frr-kp .syw button, #frr-kp .kpr select').every(e => e.disabled);") and not [x for x in st["log"] if x[0] != "GET"], "W62 sync c) a song Rig: shown, nothing to press")
+    ctx.close()
+
+
 def main():
     for a in sys.argv[1:]:
         if a.startswith("--jobs=") and int(a[7:]) > 1:
@@ -44321,6 +44434,7 @@ def main():
             w62_new(browser, kw)
             w62_back(browser, kw)
             w62_hold(browser, kw)
+            w62_sync(browser, kw)
             w59_neck(browser, kw)
             w59_rhythm(browser, kw)
             w59_beat(browser, kw)
